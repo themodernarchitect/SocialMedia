@@ -4,11 +4,16 @@ import '../demo_auth.dart';
 class Post {
   final String username;
   final String content;
+  final String? imageUrl;
   int likes = 0;
   bool isLiked = false;
   final List<String> comments = [];
 
-  Post({required this.username, required this.content});
+  Post({
+    required this.username,
+    required this.content,
+    this.imageUrl,
+  });
 }
 
 class CreatePostSheet extends StatefulWidget {
@@ -22,24 +27,49 @@ class CreatePostSheet extends StatefulWidget {
 
 class _CreatePostSheetState extends State<CreatePostSheet> {
   final controller = TextEditingController();
+  final imageUrlController = TextEditingController();
+  String? imageUrlError;
 
   @override
   void dispose() {
     controller.dispose();
+    imageUrlController.dispose();
     super.dispose();
+  }
+
+  bool isValidImageUrl(String value) {
+    final uri = Uri.tryParse(value);
+    return uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty;
   }
 
   void submit() {
     final text = controller.text.trim();
-    if (text.isEmpty) return;
+    final imageUrl = imageUrlController.text.trim();
+
+    // Need at least a caption or an image.
+    if (text.isEmpty && imageUrl.isEmpty) return;
+
+    if (imageUrl.isNotEmpty && !isValidImageUrl(imageUrl)) {
+      setState(() {
+        imageUrlError = 'Enter a valid http(s) image URL.';
+      });
+      return;
+    }
+
     Navigator.of(context).pop(
-      Post(username: widget.username, content: text),
+      Post(
+        username: widget.username,
+        content: text,
+        imageUrl: imageUrl.isEmpty ? null : imageUrl,
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return SingleChildScrollView(
       padding: EdgeInsets.only(
         left: 16,
         right: 16,
@@ -59,9 +89,29 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
             maxLines: 4,
             autofocus: true,
             decoration: const InputDecoration(
+              labelText: 'Caption',
               hintText: "What's on your mind?",
               border: OutlineInputBorder(),
             ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: imageUrlController,
+            keyboardType: TextInputType.url,
+            decoration: InputDecoration(
+              labelText: 'Image URL (optional)',
+              hintText: 'https://res.cloudinary.com/...',
+              border: const OutlineInputBorder(),
+              prefixIcon: const Icon(Icons.image_outlined),
+              errorText: imageUrlError,
+            ),
+            onChanged: (_) {
+              if (imageUrlError != null) {
+                setState(() {
+                  imageUrlError = null;
+                });
+              }
+            },
           ),
           const SizedBox(height: 12),
           SizedBox(
@@ -114,6 +164,34 @@ class _PostCardState extends State<PostCard> {
     });
   }
 
+  Widget buildPostImage(String url) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Image.network(
+        url,
+        width: double.infinity,
+        height: 240,
+        fit: BoxFit.cover,
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return const SizedBox(
+            height: 240,
+            child: Center(child: CircularProgressIndicator()),
+          );
+        },
+        errorBuilder: (context, error, stackTrace) {
+          return Container(
+            height: 120,
+            width: double.infinity,
+            color: Colors.grey.shade200,
+            alignment: Alignment.center,
+            child: const Text('Image could not be loaded.'),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final post = widget.post;
@@ -135,8 +213,14 @@ class _PostCardState extends State<PostCard> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(post.content),
+            if (post.content.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(post.content),
+            ],
+            if (post.imageUrl != null) ...[
+              const SizedBox(height: 8),
+              buildPostImage(post.imageUrl!),
+            ],
             Row(
               children: [
                 IconButton(

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../demo_auth.dart';
 
 class Post {
   final String username;
@@ -130,7 +129,9 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
 class PostCard extends StatefulWidget {
   final Post post;
 
-  const PostCard({super.key, required this.post});
+  final String username;
+
+  const PostCard({super.key, required this.post, required this.username});
 
   @override
   State<PostCard> createState() => _PostCardState();
@@ -158,7 +159,7 @@ class _PostCardState extends State<PostCard> {
     if (text.isEmpty) return;
     setState(() {
       widget.post.comments.add(
-        '${DemoAuth.currentUsername ?? 'unknown'}: $text',
+        '${widget.username}: $text',
       );
       commentController.clear();
     });
@@ -314,6 +315,7 @@ class _SocialMediaPageState extends State<SocialMediaPage> {
                 return PostCard(
                   key: ObjectKey(posts[index]),
                   post: posts[index],
+                  username: widget.username,
                 );
               },
             ),
